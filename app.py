@@ -116,12 +116,12 @@ async def create_session(request):
             raise ValueError("too many images in one reading session")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         return web.json_response({"error": str(exc)}, status=400)
+    base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    if not base.startswith("https://"):
+        return web.json_response({"error": "PUBLIC_BASE_URL must be an HTTPS URL"}, status=503)
     clean_sessions()
     token = secrets.token_urlsafe(32)
     SESSIONS[token] = {"user_id": uid, "title": title, "chapters": safe_chapters, "expires": time.time() + SESSION_TTL}
-    base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
-    if not base:
-        return web.json_response({"error": "PUBLIC_BASE_URL is not configured"}, status=503)
     return web.json_response({"token": token, "url": f"{base}/reader/{token}", "expires_in": SESSION_TTL})
 
 def authorized(request, token):
