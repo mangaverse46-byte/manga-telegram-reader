@@ -323,9 +323,8 @@ async def create_session(request):
     try:
         data = await request.json()
         uid = int(data["user_id"])
-        bot_username = str(data.get("bot_username") or "").strip().lstrip("@")
-        if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", bot_username):
-            raise ValueError("valid originating bot_username is required")
+        # The reader no longer depends on the bot username or PDF deep-link flow.
+        bot_username = ""
         chapters = data["chapters"]
         title = str(data.get("title") or "Manga")[:160]
         if not isinstance(chapters, list) or not 1 <= len(chapters) <= 100:
