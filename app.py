@@ -126,35 +126,53 @@ const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('t
 let chapters=[],currentChapterIndex=0,lastZoomFrame=null;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function zoomOf(frame){return frame?Number(frame.dataset.zoom||1):1;}
-function metrics(frame){const img=frame.querySelector('img');const baseH=img?img.getBoundingClientRect().height/zoomOf(frame):0;return {img,baseH,width:frame.clientWidth};}
+function metrics(frame){
+ const img=frame.querySelector('img'),width=frame.clientWidth;
+ if(!img||!img.naturalWidth||!img.naturalHeight||!width)return {img,baseH:0,width};
+ return {img,baseH:width*img.naturalHeight/img.naturalWidth,width};
+}
 function paintZoom(frame,anchorX=null,anchorY=null,nextZoom=null){
  if(!frame)return;
  const old=zoomOf(frame),z=clamp(nextZoom==null?old:nextZoom,1,4);
- let tx=Number(frame.dataset.tx||0),ty=Number(frame.dataset.ty||0);
- if(anchorX!==null&&anchorY!==null&&z!==old){const rect=frame.getBoundingClientRect();const px=anchorX-rect.left,py=anchorY-rect.top;tx=px-(px-tx)*(z/old);ty=py-(py-ty)*(z/old);}
- if(z<=1.001){frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.classList.remove('zoomed');frame.style.height='auto';const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}return;}
  const {img,baseH,width}=metrics(frame);if(!img||!baseH)return;
+ let tx=Number(frame.dataset.tx||0),ty=Number(frame.dataset.ty||0);
+ if(anchorX!==null&&anchorY!==null&&z!==old){
+  const rect=frame.getBoundingClientRect(),px=anchorX-rect.left,py=anchorY-rect.top;
+  tx=px-(px-tx)*(z/old);ty=py-(py-ty)*(z/old);
+ }
+ if(z<=1.001){resetFrame(frame);return;}
  const scaledW=width*z,scaledH=baseH*z;
- tx=clamp(tx,width-scaledW,0);ty=clamp(ty,scaledH-scaledH,0);
- frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);frame.classList.add('zoomed');
- frame.style.height=scaledH+'px';img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+ tx=clamp(tx,width-scaledW,0);ty=clamp(ty,baseH-scaledH,0);
+ frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);
+ frame.classList.add('zoomed');frame.style.height=baseH+'px';
+ img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';
+ img.style.transformOrigin='0 0';img.style.webkitTransformOrigin='0 0';
+ img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
 }
-function resetFrame(frame){if(!frame)return;frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.classList.remove('zoomed');frame.style.height='auto';const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}}
+function resetFrame(frame){
+ if(!frame)return;frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';
+ frame.classList.remove('zoomed');frame.style.height='auto';
+ const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}
+}
 function resetZoom(){pages.querySelectorAll('.page-frame').forEach(resetFrame);lastZoomFrame=null;}
 function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;paintZoom(frame,null,null,next);}
 function bindGestures(frame){
- let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='',anchorImageX=0,anchorImageY=0;
+ let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='';
+ let anchorImageX=0,anchorImageY=0,startRectLeft=0,startRectTop=0,baseHeight=0;
  frame.addEventListener('touchstart',e=>{
   lastZoomFrame=frame;
   if(e.touches.length===2){
    const a=e.touches[0],b=e.touches[1],rect=frame.getBoundingClientRect();
-   startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);startZoom=zoomOf(frame);
-   startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;
+   startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+   startZoom=zoomOf(frame);startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;
    startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);
-   anchorImageX=(startX-rect.left-startTx)/startZoom;anchorImageY=(startY-rect.top-startTy)/startZoom;
-   mode='pinch';
-  } else if(e.touches.length===1&&zoomOf(frame)>1){
-   startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);mode='pan';
+   startRectLeft=rect.left;startRectTop=rect.top;
+   const m=metrics(frame);baseHeight=m.baseH;
+   anchorImageX=(startX-startRectLeft-startTx)/startZoom;
+   anchorImageY=(startY-startRectTop-startTy)/startZoom;mode='pinch';
+  }else if(e.touches.length===1&&zoomOf(frame)>1){
+   startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+   startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);mode='pan';
   }
  },{passive:true});
  frame.addEventListener('touchmove',e=>{
@@ -163,19 +181,30 @@ function bindGestures(frame){
    const a=e.touches[0],b=e.touches[1],midX=(a.clientX+b.clientX)/2,midY=(a.clientY+b.clientY)/2;
    const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z=clamp(startZoom*(distance/startDistance),1,4);
    if(z<=1.001){resetFrame(frame);return;}
-   const rect=frame.getBoundingClientRect(),{img,baseH,width}=metrics(frame);if(!img||!baseH)return;
-   const tx=clamp(midX-rect.left-anchorImageX*z,width-width*z,0);
-   const ty=midY-rect.top-anchorImageY*z;
-   frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);frame.classList.add('zoomed');
-   frame.style.height=(baseH*z)+'px';img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
-  } else if(e.touches.length===1&&mode==='pan'&&zoomOf(frame)>1){
-   e.preventDefault();const t=e.touches[0],z=zoomOf(frame),{width}=metrics(frame),scaledW=width*z;
-   const tx=clamp(startTx+t.clientX-startX,width-scaledW,0),ty=startTy+t.clientY-startY;
+   const {img,width}=metrics(frame);if(!img||!baseHeight)return;
+   const scaledW=width*z,scaledH=baseHeight*z;
+   const tx=clamp(midX-startRectLeft-anchorImageX*z,width-scaledW,0);
+   const ty=clamp(midY-startRectTop-anchorImageY*z,baseHeight-scaledH,0);
+   frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);
+   frame.classList.add('zoomed');frame.style.height=baseHeight+'px';
+   img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';
+   img.style.transformOrigin='0 0';img.style.webkitTransformOrigin='0 0';
+   img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+  }else if(e.touches.length===1&&mode==='pan'&&zoomOf(frame)>1){
+   e.preventDefault();const t=e.touches[0],z=zoomOf(frame),{img,baseH,width}=metrics(frame);if(!img||!baseH)return;
+   const tx=clamp(startTx+t.clientX-startX,width-width*z,0);
+   const ty=clamp(startTy+t.clientY-startY,baseH-baseH*z,0);
    frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);
-   const img=frame.querySelector('img');img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+   img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
   }
  },{passive:false});
- frame.addEventListener('touchend',e=>{if(e.touches.length===0){mode='';startDistance=0;}else if(e.touches.length===1&&zoomOf(frame)>1){mode='pan';startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);}},{passive:true});
+ frame.addEventListener('touchend',e=>{
+  if(e.touches.length===0){mode='';startDistance=0;}
+  else if(e.touches.length===1&&zoomOf(frame)>1){
+   mode='pan';startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+   startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);
+  }
+ },{passive:true});
  frame.addEventListener('dblclick',e=>{e.preventDefault();setZoom(frame,zoomOf(frame)>1?1:2);});
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
