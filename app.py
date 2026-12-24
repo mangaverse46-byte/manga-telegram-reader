@@ -108,7 +108,7 @@ header:before{content:"";width:3px;height:28px;border-radius:8px;background:line
 #chapters::-webkit-scrollbar{display:none}
 button{flex:0 0 auto;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:9px 15px;background:linear-gradient(180deg,#22232c,#181920);color:#c5c5cd;font:600 12px system-ui;white-space:nowrap;transition:all .2s ease}
 button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);border-color:#e4c27e;box-shadow:0 4px 18px rgba(190,145,71,.2)}
-main{max-width:860px;margin:18px auto 0;padding:0 10px 36px}
+#reader-actions{position:sticky;top:110px;z-index:8;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:9px;background:rgba(13,14,19,.92);border-bottom:1px solid var(--line)}#reader-actions button{padding:9px 13px}#downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:18px auto 0;padding:0 10px 36px}
 #pages{overflow:hidden;border-radius:10px}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border-bottom:1px solid rgba(255,255,255,.035)}
 .status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
@@ -117,18 +117,21 @@ img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;bac
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}}
 </style></head><body>
 <header><div id="title">قارئ المانجا</div><div id="counter"></div></header>
-<nav id="chapters"></nav><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
+<nav id="chapters"></nav><div id="reader-actions"><button id="zoomOut" type="button">−</button><button id="zoomReset" type="button">إعادة ضبط التكبير</button><button id="zoomIn" type="button">＋</button><button id="downloadPdf" type="button">📥 تنزيل الفصل PDF</button></div><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 (()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor('#17181d');}
 const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.initData:'';
 const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');
-let chapters=[];
+let chapters=[],currentChapterIndex=0,zoom=1,panX=0,panY=0,pointers=new Map(),lastTap=0;
+function applyZoom(im){im.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';im.style.transformOrigin='center center';}
+function resetZoom(){zoom=1;panX=0;panY=0;pages.querySelectorAll('img').forEach(applyZoom);}
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
-async function openChapter(i){nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
+async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
-ch.images.forEach((url,n)=>{const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};pages.appendChild(im);});
+ch.images.forEach((url,n)=>{const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.touchAction='none';im.style.transition='transform .08s linear';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};im.addEventListener('pointerdown',e=>{im.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});im.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>=2){const pts=[...pointers.values()];const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(im.dataset.pinch){const old=Number(im.dataset.pinch);zoom=Math.max(1,Math.min(4,zoom*dist/old));}im.dataset.pinch=String(dist);}else if(zoom>1){panX+=dx;panY+=dy;}applyZoom(im);});const clearPointer=e=>{pointers.delete(e.pointerId);delete im.dataset.pinch;};im.addEventListener('pointerup',clearPointer);im.addEventListener('pointercancel',clearPointer);im.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<320){zoom=zoom>1?1:2;panX=0;panY=0;applyZoom(im);}lastTap=now;});pages.appendChild(im);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
+document.getElementById('zoomIn').onclick=()=>{zoom=Math.min(4,zoom+.25);pages.querySelectorAll('img').forEach(applyZoom);};document.getElementById('zoomOut').onclick=()=>{zoom=Math.max(1,zoom-.25);if(zoom===1){panX=0;panY=0;}pages.querySelectorAll('img').forEach(applyZoom);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
 title.textContent=d.title||'قارئ المانجا';chapters=d.chapters||[];nav.innerHTML='';
