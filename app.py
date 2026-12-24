@@ -6,13 +6,69 @@ import json
 import os
 import secrets
 import time
+import sqlite3
+import threading
 from urllib.parse import parse_qsl
 from aiohttp import web
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 READER_API_KEY = os.environ.get("READER_API_KEY", "")
 SESSION_TTL = int(os.environ.get("SESSION_TTL", "7200"))
-SESSIONS: dict[str, dict] = {}
+DB_PATH = os.environ.get(
+    "SESSION_DB_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "reader_sessions.sqlite3"),
+)
+DB_LOCK = threading.RLock()
+
+
+def db_connect():
+    os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=20)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with DB_LOCK, db_connect() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS reader_sessions (
+                token TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                chapters_json TEXT NOT NULL,
+                expires REAL NOT NULL,
+                created REAL NOT NULL
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_reader_sessions_expires ON reader_sessions(expires)")
+        conn.commit()
+
+
+def clean_sessions():
+    with DB_LOCK, db_connect() as conn:
+        conn.execute("DELETE FROM reader_sessions WHERE expires <= ?", (time.time(),))
+        conn.commit()
+
+
+def get_session(token: str):
+    clean_sessions()
+    with DB_LOCK, db_connect() as conn:
+        row = conn.execute(
+            "SELECT user_id, title, chapters_json, expires FROM reader_sessions WHERE token = ?",
+            (token,),
+        ).fetchone()
+    if row is None:
+        return None
+    try:
+        chapters = json.loads(row["chapters_json"])
+    except (TypeError, json.JSONDecodeError):
+        return None
+    return {
+        "user_id": int(row["user_id"]),
+        "title": row["title"],
+        "chapters": chapters,
+        "expires": float(row["expires"]),
+    }
 
 HTML = r"""<!doctype html>
 <html lang="ar" dir="rtl"><head>
@@ -70,12 +126,6 @@ def telegram_user_id(init_data: str) -> int | None:
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return None
 
-def clean_sessions():
-    now = time.time()
-    for key in list(SESSIONS):
-        if SESSIONS[key]["expires"] <= now:
-            SESSIONS.pop(key, None)
-
 @web.middleware
 async def security_headers(request, handler):
     response = await handler(request)
@@ -121,12 +171,20 @@ async def create_session(request):
         return web.json_response({"error": "PUBLIC_BASE_URL must be an HTTPS URL"}, status=503)
     clean_sessions()
     token = secrets.token_urlsafe(32)
-    SESSIONS[token] = {"user_id": uid, "title": title, "chapters": safe_chapters, "expires": time.time() + SESSION_TTL}
+    now = time.time()
+    try:
+        with DB_LOCK, db_connect() as conn:
+            conn.execute(
+                "INSERT INTO reader_sessions(token, user_id, title, chapters_json, expires, created) VALUES (?, ?, ?, ?, ?, ?)",
+                (token, uid, title, json.dumps(safe_chapters, ensure_ascii=False), now + SESSION_TTL, now),
+            )
+            conn.commit()
+    except sqlite3.Error:
+        return web.json_response({"error": "session storage unavailable"}, status=503)
     return web.json_response({"token": token, "url": f"{base}/reader/{token}", "expires_in": SESSION_TTL})
 
 def authorized(request, token):
-    clean_sessions()
-    session = SESSIONS.get(token)
+    session = get_session(token)
     if not session:
         return None
     uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
@@ -136,8 +194,7 @@ def authorized(request, token):
 
 async def reader_page(request):
     token = request.match_info["token"]
-    clean_sessions()
-    if token not in SESSIONS:
+    if get_session(token) is None:
         return web.Response(text="انتهت صلاحية جلسة القراءة.", status=404, content_type="text/plain")
     return web.Response(text=HTML, content_type="text/html")
 
@@ -149,6 +206,7 @@ async def reader_data(request):
     return web.json_response({"title": session["title"], "chapters": [{"title": c["title"], "images": c["images"]} for c in session["chapters"]]})
 
 def create_app():
+    init_db()
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
     app.router.add_get("/health", health)
     app.router.add_post("/api/internal/sessions", create_session)
