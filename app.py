@@ -59,6 +59,9 @@ def init_db():
                 created REAL NOT NULL
             )
         """)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_sessions)").fetchall()}
+        if "bot_username" not in columns:
+            conn.execute("ALTER TABLE reader_sessions ADD COLUMN bot_username TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_reader_sessions_expires ON reader_sessions(expires)")
     db_execute(setup)
 
@@ -74,7 +77,7 @@ def get_session(token: str):
     # this avoids an unnecessary write transaction on every reader request.
     def query(conn):
         return conn.execute(
-            "SELECT user_id, title, chapters_json, expires FROM reader_sessions WHERE token = ? AND expires > ?",
+            "SELECT user_id, title, chapters_json, expires, bot_username FROM reader_sessions WHERE token = ? AND expires > ?",
             (token, time.time()),
         ).fetchone()
     row = db_execute(query)
@@ -87,6 +90,7 @@ def get_session(token: str):
     return {
         "user_id": int(row["user_id"]),
         "title": row["title"],
+        "bot_username": row["bot_username"] or "",
         "chapters": chapters,
         "expires": float(row["expires"]),
     }
@@ -124,7 +128,7 @@ img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;bac
 <script>
 (()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor('#17181d');}
 const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.initData:'';
-const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');
+const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');let botUsername='';
 const chapterPicker=document.getElementById('chapterPicker'),chapterList=document.getElementById('chapterList');
 function closeChapterPicker(){chapterPicker.classList.remove('open');chapterPicker.setAttribute('aria-hidden','true');}
 document.getElementById('chapterPickerOpen').onclick=()=>{chapterPicker.classList.add('open');chapterPicker.setAttribute('aria-hidden','false');};
@@ -229,10 +233,10 @@ async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelecto
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
 ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
-document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=async()=>{const btn=document.getElementById('downloadPdf');btn.disabled=true;try{const info=await fetch('/api/bot-username');const data=await info.json();if(!info.ok||!data.username)throw Error(data.error||'تعذر تحديد البوت');const link='https://t.me/'+data.username+'?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;}catch(e){alert(e.message||'تعذر فتح البوت');}finally{btn.disabled=false;}};
+document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{if(!botUsername){alert('تعذر تحديد البوت الذي فتح القارئ. ارجع إلى البوت وافتح القارئ مجدداً.');return;}const link='https://t.me/'+botUsername+'?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
-title.textContent=d.title||'قارئ المانجا';chapters=d.chapters||[];nav.innerHTML='';
+title.textContent=d.title||'قارئ المانجا';botUsername=String(d.bot_username||'').replace(/^@/,'');chapters=d.chapters||[];nav.innerHTML='';
 chapterList.innerHTML='';chapters.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.textContent=c.title||('فصل '+(i+1));b.onclick=()=>{closeChapterPicker();openChapter(i);};chapterList.appendChild(b);});
 if(chapters.length)openChapter(0);else status('لا توجد فصول');}catch(e){status(e.message||'تعذر فتح القارئ',true);}}
 init();})();
@@ -266,24 +270,6 @@ async def security_headers(request, handler):
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Cache-Control", "no-store")
     return response
-
-async def bot_username(request):
-    if not BOT_TOKEN:
-        return web.json_response({"error": "BOT_TOKEN غير مضبوط"}, status=503)
-    try:
-        async with web.ClientSession() as client:
-            async with client.get(
-                f"https://api.telegram.org/bot{BOT_TOKEN}/getMe",
-                timeout=web.ClientTimeout(total=8),
-            ) as response:
-                data = await response.json()
-        if not data.get("ok") or not data.get("result", {}).get("username"):
-            return web.json_response({"error": "تعذر التحقق من BOT_TOKEN"}, status=502)
-        return web.json_response({"username": data["result"]["username"]})
-    except Exception as exc:
-        print(f"[reader] bot_identity_failed error={type(exc).__name__}", flush=True)
-        return web.json_response({"error": "تعذر الاتصال بتيليجرام"}, status=502)
-
 
 async def homepage(_):
     return web.Response(
@@ -336,6 +322,9 @@ async def create_session(request):
     try:
         data = await request.json()
         uid = int(data["user_id"])
+        bot_username = str(data.get("bot_username") or "").strip().lstrip("@")
+        if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", bot_username):
+            raise ValueError("valid originating bot_username is required")
         chapters = data["chapters"]
         title = str(data.get("title") or "Manga")[:160]
         if not isinstance(chapters, list) or not 1 <= len(chapters) <= 100:
@@ -384,8 +373,8 @@ async def create_session(request):
     try:
         def insert(conn):
             conn.execute(
-                "INSERT INTO reader_sessions(token, user_id, title, chapters_json, expires, created) VALUES (?, ?, ?, ?, ?, ?)",
-                (token, uid, title, json.dumps(safe_chapters, ensure_ascii=False), expires, now),
+                "INSERT INTO reader_sessions(token, user_id, title, chapters_json, expires, created, bot_username) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (token, uid, title, json.dumps(safe_chapters, ensure_ascii=False), expires, now, bot_username),
             )
             # Read-after-write verification: never hand the bot a URL for a session
             # that was not actually committed and can be read from this database.
@@ -428,7 +417,7 @@ async def reader_data(request):
     session = authorized(request, token)
     if not session:
         return web.json_response({"error": "جلسة القراءة غير صالحة أو انتهت."}, status=403)
-    return web.json_response({"title": session["title"], "chapters": [{"title": c["title"], "images": c["images"]} for c in session["chapters"]]})
+    return web.json_response({"title": session["title"], "bot_username": session["bot_username"], "chapters": [{"title": c["title"], "images": c["images"]} for c in session["chapters"]]})
 
 async def internal_pdf_chapter(request):
     if not READER_API_KEY or not hmac.compare_digest(request.headers.get("X-Reader-Key", ""), READER_API_KEY):
@@ -463,7 +452,6 @@ def create_app():
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
     app.router.add_get("/", homepage)
     app.router.add_get("/health", health)
-    app.router.add_get("/api/bot-username", bot_username)
     app.router.add_post("/api/internal/sessions", create_session)
     app.router.add_post("/api/internal/pdf-chapter", internal_pdf_chapter)
     app.router.add_get("/reader/{token}", reader_page)
