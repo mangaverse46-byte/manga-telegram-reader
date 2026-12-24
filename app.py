@@ -229,7 +229,7 @@ async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelecto
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
 ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
-document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
+document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=async()=>{const btn=document.getElementById('downloadPdf');btn.disabled=true;try{const info=await fetch('/api/bot-username');const data=await info.json();if(!info.ok||!data.username)throw Error(data.error||'تعذر تحديد البوت');const link='https://t.me/'+data.username+'?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;}catch(e){alert(e.message||'تعذر فتح البوت');}finally{btn.disabled=false;}};
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
 title.textContent=d.title||'قارئ المانجا';chapters=d.chapters||[];nav.innerHTML='';
@@ -266,6 +266,24 @@ async def security_headers(request, handler):
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+async def bot_username(request):
+    if not BOT_TOKEN:
+        return web.json_response({"error": "BOT_TOKEN غير مضبوط"}, status=503)
+    try:
+        async with web.ClientSession() as client:
+            async with client.get(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/getMe",
+                timeout=web.ClientTimeout(total=8),
+            ) as response:
+                data = await response.json()
+        if not data.get("ok") or not data.get("result", {}).get("username"):
+            return web.json_response({"error": "تعذر التحقق من BOT_TOKEN"}, status=502)
+        return web.json_response({"username": data["result"]["username"]})
+    except Exception as exc:
+        print(f"[reader] bot_identity_failed error={type(exc).__name__}", flush=True)
+        return web.json_response({"error": "تعذر الاتصال بتيليجرام"}, status=502)
+
 
 async def homepage(_):
     return web.Response(
@@ -445,6 +463,7 @@ def create_app():
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
     app.router.add_get("/", homepage)
     app.router.add_get("/health", health)
+    app.router.add_get("/api/bot-username", bot_username)
     app.router.add_post("/api/internal/sessions", create_session)
     app.router.add_post("/api/internal/pdf-chapter", internal_pdf_chapter)
     app.router.add_get("/reader/{token}", reader_page)
