@@ -123,15 +123,38 @@ img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;bac
 (()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor('#17181d');}
 const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.initData:'';
 const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');
-let chapters=[],currentChapterIndex=0,zoom=1,panX=0,panY=0,pointers=new Map(),lastTap=0;
-function applyZoom(im){im.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';im.style.transformOrigin='center center';}
-function resetZoom(){zoom=1;panX=0;panY=0;pages.querySelectorAll('img').forEach(applyZoom);}
+let chapters=[],currentChapterIndex=0,zoom=1,panX=0,panY=0,lastTapAt=0;
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+function applyZoom(im){im.style.transform='translate3d('+panX+'px,'+panY+'px,0) scale('+zoom+')';im.style.transformOrigin='center center';}
+function applyAllZoom(){pages.querySelectorAll('img').forEach(applyZoom);}
+function resetZoom(){zoom=1;panX=0;panY=0;applyAllZoom();}
+function setZoom(next,anchorX,anchorY){
+ const old=zoom;zoom=clamp(next,1,4);
+ if(zoom===1){panX=0;panY=0;}
+ else if(anchorX!=null&&anchorY!=null){const rect=pages.getBoundingClientRect(),cx=anchorX-rect.left-rect.width/2,cy=anchorY-rect.top-rect.height/2,ratio=zoom/old;panX=panX*ratio+cx*(1-ratio);panY=panY*ratio+cy*(1-ratio);}
+ const rect=pages.getBoundingClientRect(),maxX=rect.width*(zoom-1)/2,maxY=Math.max(rect.height,window.innerHeight)*(zoom-1)/2;
+ panX=clamp(panX,-maxX,maxX);panY=clamp(panY,-maxY,maxY);applyAllZoom();
+}
+function bindGestures(im){
+ const active=new Map();let pinchStart=0,zoomStart=1,lastTap=0;
+ im.addEventListener('pointerdown',e=>{active.set(e.pointerId,{x:e.clientX,y:e.clientY});if(active.size===2){const a=[...active.values()];pinchStart=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);zoomStart=zoom;}});
+ im.addEventListener('pointermove',e=>{
+  if(!active.has(e.pointerId))return;
+  const prev=active.get(e.pointerId),dx=e.clientX-prev.x,dy=e.clientY-prev.y;active.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(active.size>=2){const a=[...active.values()],dist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchStart>0&&dist>0)setZoom(zoomStart*dist/pinchStart,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);}
+  else if(zoom>1){panX+=dx;panY+=dy;setZoom(zoom);}
+ });
+ const end=e=>{active.delete(e.pointerId);if(active.size<2)pinchStart=0;};
+ im.addEventListener('pointerup',end);im.addEventListener('pointercancel',end);
+ im.addEventListener('dblclick',e=>{e.preventDefault();setZoom(zoom>1?1:2.25,e.clientX,e.clientY);});
+ im.addEventListener('click',e=>{const now=Date.now();if(now-lastTap<280){e.preventDefault();setZoom(zoom>1?1:2.25,e.clientX,e.clientY);}lastTap=now;});
+}
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
-ch.images.forEach((url,n)=>{const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.touchAction='none';im.style.transition='transform .08s linear';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};im.addEventListener('pointerdown',e=>{im.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});im.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const p=pointers.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>=2){const pts=[...pointers.values()];const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(im.dataset.pinch){const old=Number(im.dataset.pinch);zoom=Math.max(1,Math.min(4,zoom*dist/old));}im.dataset.pinch=String(dist);}else if(zoom>1){panX+=dx;panY+=dy;}applyZoom(im);});const clearPointer=e=>{pointers.delete(e.pointerId);delete im.dataset.pinch;};im.addEventListener('pointerup',clearPointer);im.addEventListener('pointercancel',clearPointer);im.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<320){zoom=zoom>1?1:2;panX=0;panY=0;applyZoom(im);}lastTap=now;});pages.appendChild(im);});
+ch.images.forEach((url,n)=>{const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.touchAction='pan-y';im.style.transition='transform .08s linear';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};bindGestures(im);pages.appendChild(im);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
-document.getElementById('zoomIn').onclick=()=>{zoom=Math.min(4,zoom+.25);pages.querySelectorAll('img').forEach(applyZoom);};document.getElementById('zoomOut').onclick=()=>{zoom=Math.max(1,zoom-.25);if(zoom===1){panX=0;panY=0;}pages.querySelectorAll('img').forEach(applyZoom);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
+document.getElementById('zoomIn').onclick=()=>setZoom(zoom+.25);document.getElementById('zoomOut').onclick=()=>setZoom(zoom-.25);document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
 title.textContent=d.title||'قارئ المانجا';chapters=d.chapters||[];nav.innerHTML='';
