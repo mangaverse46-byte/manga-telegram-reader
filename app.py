@@ -109,7 +109,7 @@ header:before{content:"";width:3px;height:28px;border-radius:8px;background:line
 button{flex:0 0 auto;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:9px 15px;background:linear-gradient(180deg,#22232c,#181920);color:#c5c5cd;font:600 12px system-ui;white-space:nowrap;transition:all .2s ease}
 button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);border-color:#e4c27e;box-shadow:0 4px 18px rgba(190,145,71,.2)}
 #reader-actions{position:sticky;top:110px;z-index:8;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:9px;background:rgba(13,14,19,.92);border-bottom:1px solid var(--line)}#reader-actions button{padding:9px 13px}#downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:18px auto 0;padding:0 10px 36px}
-#pages{overflow:visible;border-radius:0;touch-action:pan-y;isolation:auto;}\n#pages img{contain:none;will-change:auto;-webkit-backface-visibility:visible;backface-visibility:visible;-webkit-transform-style:flat;transform-style:flat;}
+#pages{overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;}\n.page-frame{position:relative;width:100%;overflow:hidden;touch-action:pan-y;contain:layout paint; background:#0c0d11;}\n.page-frame img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;border:0;transform-origin:top left;-webkit-transform-origin:top left;will-change:transform;}\n.page-frame.zoomed{touch-action:none;}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border-bottom:1px solid rgba(255,255,255,.035)}
 .status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
 .error{color:#ff9292}
@@ -125,24 +125,44 @@ const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.in
 const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');
 let chapters=[],currentChapterIndex=0,lastZoomFrame=null;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-function zoomOf(frame){return Number(frame.dataset.zoom||1);}
-function paintZoom(frame){const z=zoomOf(frame);frame.style.transform='scale('+z+')';frame.style.webkitTransform='scale('+z+')';frame.style.transformOrigin='center center';frame.style.webkitTransformOrigin='center center';}
-function resetZoom(){pages.querySelectorAll('.page-frame').forEach(frame=>{frame.dataset.zoom='1';frame.style.transform='none';frame.style.webkitTransform='none';});lastZoomFrame=null;}
-function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;const z=clamp(Math.max(zoomOf(frame),next),1,4);frame.dataset.zoom=String(z);paintZoom(frame);}
+function zoomOf(frame){return frame?Number(frame.dataset.zoom||1):1;}
+function metrics(frame){const img=frame.querySelector('img');const baseH=img?img.getBoundingClientRect().height/zoomOf(frame):0;return {img,baseH,width:frame.clientWidth};}
+function paintZoom(frame,anchorX=null,anchorY=null,nextZoom=null){
+ if(!frame)return;
+ const old=zoomOf(frame),z=clamp(nextZoom==null?old:nextZoom,1,4);
+ let tx=Number(frame.dataset.tx||0),ty=Number(frame.dataset.ty||0);
+ if(anchorX!==null&&anchorY!==null&&z!==old){const rect=frame.getBoundingClientRect();const px=anchorX-rect.left,py=anchorY-rect.top;tx=px-(px-tx)*(z/old);ty=py-(py-ty)*(z/old);}
+ if(z<=1.001){frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.classList.remove('zoomed');frame.style.height='auto';const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}return;}
+ const {img,baseH,width}=metrics(frame);if(!img||!baseH)return;
+ const scaledW=width*z,scaledH=baseH*z;
+ tx=clamp(tx,width-scaledW,0);ty=clamp(ty,scaledH-scaledH,0);
+ frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);frame.classList.add('zoomed');
+ frame.style.height=scaledH+'px';img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+}
+function resetFrame(frame){if(!frame)return;frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.classList.remove('zoomed');frame.style.height='auto';const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}}
+function resetZoom(){pages.querySelectorAll('.page-frame').forEach(resetFrame);lastZoomFrame=null;}
+function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;paintZoom(frame,null,null,next);}
 function bindGestures(frame){
- let startDistance=0,startZoom=1,lastTap=0;
- frame.addEventListener('touchstart',e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);startZoom=zoomOf(frame);lastZoomFrame=frame;}},{passive:true});
- frame.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();const a=e.touches[0],b=e.touches[1],distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(startDistance>0&&distance>startDistance){const z=clamp(startZoom*(distance/startDistance),1,4);frame.dataset.zoom=String(Math.max(zoomOf(frame),z));paintZoom(frame);}}},{passive:false});
- frame.addEventListener('touchend',e=>{if(e.touches.length<2)startDistance=0;},{passive:true});
- frame.addEventListener('dblclick',e=>{e.preventDefault();setZoom(frame,zoomOf(frame)+0.65);});
+ let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='';
+ frame.addEventListener('touchstart',e=>{
+  lastZoomFrame=frame;
+  if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);startZoom=zoomOf(frame);startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;mode='pinch';}
+  else if(e.touches.length===1&&zoomOf(frame)>1){startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);mode='pan';}
+ },{passive:true});
+ frame.addEventListener('touchmove',e=>{
+  if(e.touches.length===2&&mode==='pinch'&&startDistance>0){e.preventDefault();const a=e.touches[0],b=e.touches[1],distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z=clamp(startZoom*(distance/startDistance),1,4);paintZoom(frame,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,z);}
+  else if(e.touches.length===1&&mode==='pan'&&zoomOf(frame)>1){e.preventDefault();const t=e.touches[0],z=zoomOf(frame),{width}=metrics(frame),scaledW=width*z;let tx=clamp(startTx+t.clientX-startX,width-scaledW,0);let ty=startTy+t.clientY-startY;frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);const img=frame.querySelector('img');img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;}
+ },{passive:false});
+ frame.addEventListener('touchend',e=>{if(e.touches.length===0){mode='';startDistance=0;}else if(e.touches.length===1&&zoomOf(frame)>1){mode='pan';startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);}},{passive:true});
+ frame.addEventListener('dblclick',e=>{e.preventDefault();setZoom(frame,zoomOf(frame)>1?1:2);});
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
-ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.style.width='100%';frame.style.position='relative';frame.style.transform='none';frame.style.webkitTransform='none';frame.style.transformOrigin='center center';frame.style.webkitTransformOrigin='center center';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
+ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
-document.getElementById('zoomIn').onclick=()=>setZoom(lastZoomFrame,zoomOf(lastZoomFrame||document.querySelector('#pages .page-frame'))+.25);document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
+document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;document.getElementById('downloadPdf').onclick=()=>{const link='https://t.me/T7T0K_bot?start=pdf_'+encodeURIComponent(token)+'_'+currentChapterIndex;if(tg&&tg.openTelegramLink)tg.openTelegramLink(link);else location.href=link;};
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
 title.textContent=d.title||'قارئ المانجا';chapters=d.chapters||[];nav.innerHTML='';
