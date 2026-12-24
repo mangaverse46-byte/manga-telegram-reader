@@ -143,15 +143,37 @@ function resetFrame(frame){if(!frame)return;frame.dataset.zoom='1';frame.dataset
 function resetZoom(){pages.querySelectorAll('.page-frame').forEach(resetFrame);lastZoomFrame=null;}
 function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;paintZoom(frame,null,null,next);}
 function bindGestures(frame){
- let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='';
+ let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='',anchorImageX=0,anchorImageY=0;
  frame.addEventListener('touchstart',e=>{
   lastZoomFrame=frame;
-  if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);startZoom=zoomOf(frame);startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;mode='pinch';}
-  else if(e.touches.length===1&&zoomOf(frame)>1){startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);mode='pan';}
+  if(e.touches.length===2){
+   const a=e.touches[0],b=e.touches[1],rect=frame.getBoundingClientRect();
+   startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);startZoom=zoomOf(frame);
+   startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;
+   startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);
+   anchorImageX=(startX-rect.left-startTx)/startZoom;anchorImageY=(startY-rect.top-startTy)/startZoom;
+   mode='pinch';
+  } else if(e.touches.length===1&&zoomOf(frame)>1){
+   startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);mode='pan';
+  }
  },{passive:true});
  frame.addEventListener('touchmove',e=>{
-  if(e.touches.length===2&&mode==='pinch'&&startDistance>0){e.preventDefault();const a=e.touches[0],b=e.touches[1],distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z=clamp(startZoom*(distance/startDistance),1,4);paintZoom(frame,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,z);}
-  else if(e.touches.length===1&&mode==='pan'&&zoomOf(frame)>1){e.preventDefault();const t=e.touches[0],z=zoomOf(frame),{width}=metrics(frame),scaledW=width*z;let tx=clamp(startTx+t.clientX-startX,width-scaledW,0);let ty=startTy+t.clientY-startY;frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);const img=frame.querySelector('img');img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;}
+  if(e.touches.length===2&&mode==='pinch'&&startDistance>0){
+   e.preventDefault();
+   const a=e.touches[0],b=e.touches[1],midX=(a.clientX+b.clientX)/2,midY=(a.clientY+b.clientY)/2;
+   const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z=clamp(startZoom*(distance/startDistance),1,4);
+   if(z<=1.001){resetFrame(frame);return;}
+   const rect=frame.getBoundingClientRect(),{img,baseH,width}=metrics(frame);if(!img||!baseH)return;
+   const tx=clamp(midX-rect.left-anchorImageX*z,width-width*z,0);
+   const ty=midY-rect.top-anchorImageY*z;
+   frame.dataset.zoom=String(z);frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);frame.classList.add('zoomed');
+   frame.style.height=(baseH*z)+'px';img.style.position='absolute';img.style.top='0';img.style.left='0';img.style.width='100%';img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+  } else if(e.touches.length===1&&mode==='pan'&&zoomOf(frame)>1){
+   e.preventDefault();const t=e.touches[0],z=zoomOf(frame),{width}=metrics(frame),scaledW=width*z;
+   const tx=clamp(startTx+t.clientX-startX,width-scaledW,0),ty=startTy+t.clientY-startY;
+   frame.dataset.tx=String(tx);frame.dataset.ty=String(ty);
+   const img=frame.querySelector('img');img.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';img.style.webkitTransform=img.style.transform;
+  }
  },{passive:false});
  frame.addEventListener('touchend',e=>{if(e.touches.length===0){mode='';startDistance=0;}else if(e.touches.length===1&&zoomOf(frame)>1){mode='pan';startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);}},{passive:true});
  frame.addEventListener('dblclick',e=>{e.preventDefault();setZoom(frame,zoomOf(frame)>1?1:2);});
