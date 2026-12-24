@@ -13,7 +13,7 @@ from aiohttp import web
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 READER_API_KEY = os.environ.get("READER_API_KEY", "")
-SESSION_TTL = int(os.environ.get("SESSION_TTL", "7200"))
+SESSION_TTL = max(60, int(os.environ.get("SESSION_TTL", "7200")))
 DB_PATH = os.environ.get(
     "SESSION_DB_PATH",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "reader_sessions.sqlite3"),
@@ -22,14 +22,33 @@ DB_LOCK = threading.RLock()
 
 
 def db_connect():
-    os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=20)
+    directory = os.path.dirname(os.path.abspath(DB_PATH))
+    os.makedirs(directory, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
 
+def db_execute(callback):
+    # sqlite's connection context manager commits but does not close the connection.
+    # Always close explicitly so requests do not accumulate open handles.
+    with DB_LOCK:
+        conn = db_connect()
+        try:
+            result = callback(conn)
+            conn.commit()
+            return result
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+
 def init_db():
-    with DB_LOCK, db_connect() as conn:
+    def setup(conn):
         conn.execute("""
             CREATE TABLE IF NOT EXISTS reader_sessions (
                 token TEXT PRIMARY KEY,
@@ -41,22 +60,24 @@ def init_db():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_reader_sessions_expires ON reader_sessions(expires)")
-        conn.commit()
+    db_execute(setup)
 
 
 def clean_sessions():
-    with DB_LOCK, db_connect() as conn:
-        conn.execute("DELETE FROM reader_sessions WHERE expires <= ?", (time.time(),))
-        conn.commit()
+    db_execute(lambda conn: conn.execute(
+        "DELETE FROM reader_sessions WHERE expires <= ?", (time.time(),)
+    ))
 
 
 def get_session(token: str):
-    clean_sessions()
-    with DB_LOCK, db_connect() as conn:
-        row = conn.execute(
-            "SELECT user_id, title, chapters_json, expires FROM reader_sessions WHERE token = ?",
-            (token,),
+    # Do not run a global cleanup on every page/data request. Check this token only;
+    # this avoids an unnecessary write transaction on every reader request.
+    def query(conn):
+        return conn.execute(
+            "SELECT user_id, title, chapters_json, expires FROM reader_sessions WHERE token = ? AND expires > ?",
+            (token, time.time()),
         ).fetchone()
+    row = db_execute(query)
     if row is None:
         return None
     try:
@@ -135,7 +156,26 @@ async def security_headers(request, handler):
     return response
 
 async def health(_):
-    return web.json_response({"ok": True, "service": "manga-telegram-reader"})
+    try:
+        def check(conn):
+            conn.execute("SELECT 1").fetchone()
+            count = conn.execute("SELECT COUNT(*) FROM reader_sessions").fetchone()[0]
+            return int(count)
+        sessions = db_execute(check)
+        return web.json_response({
+            "ok": True,
+            "service": "manga-telegram-reader",
+            "database": "ok",
+            "session_count": sessions,
+            "session_ttl": SESSION_TTL,
+            "database_file": os.path.basename(DB_PATH),
+        })
+    except Exception:
+        return web.json_response({
+            "ok": False,
+            "service": "manga-telegram-reader",
+            "database": "error",
+        }, status=503)
 
 async def create_session(request):
     if not READER_API_KEY or not hmac.compare_digest(request.headers.get("X-Reader-Key", ""), READER_API_KEY):
@@ -172,15 +212,26 @@ async def create_session(request):
     clean_sessions()
     token = secrets.token_urlsafe(32)
     now = time.time()
+    expires = now + SESSION_TTL
     try:
-        with DB_LOCK, db_connect() as conn:
+        def insert(conn):
             conn.execute(
                 "INSERT INTO reader_sessions(token, user_id, title, chapters_json, expires, created) VALUES (?, ?, ?, ?, ?, ?)",
-                (token, uid, title, json.dumps(safe_chapters, ensure_ascii=False), now + SESSION_TTL, now),
+                (token, uid, title, json.dumps(safe_chapters, ensure_ascii=False), expires, now),
             )
-            conn.commit()
-    except sqlite3.Error:
+            # Read-after-write verification: never hand the bot a URL for a session
+            # that was not actually committed and can be read from this database.
+            row = conn.execute(
+                "SELECT token FROM reader_sessions WHERE token = ? AND expires > ?",
+                (token, time.time()),
+            ).fetchone()
+            if row is None:
+                raise sqlite3.IntegrityError("session write verification failed")
+        db_execute(insert)
+    except (sqlite3.Error, OSError) as exc:
+        print(f"[reader] session_store_failed error={type(exc).__name__}: {exc}", flush=True)
         return web.json_response({"error": "session storage unavailable"}, status=503)
+    print(f"[reader] session_created user_id={uid} expires_in={SESSION_TTL} db={os.path.basename(DB_PATH)}", flush=True)
     return web.json_response({"token": token, "url": f"{base}/reader/{token}", "expires_in": SESSION_TTL})
 
 def authorized(request, token):
@@ -194,8 +245,14 @@ def authorized(request, token):
 
 async def reader_page(request):
     token = request.match_info["token"]
-    if get_session(token) is None:
-        return web.Response(text="انتهت صلاحية جلسة القراءة.", status=404, content_type="text/plain")
+    session = get_session(token)
+    if session is None:
+        print(f"[reader] session_not_found route=reader db={os.path.basename(DB_PATH)}", flush=True)
+        return web.Response(
+            text="جلسة القراءة غير موجودة أو انتهت صلاحيتها. ارجع إلى البوت وافتح القارئ من جديد.",
+            status=404,
+            content_type="text/plain",
+        )
     return web.Response(text=HTML, content_type="text/html")
 
 async def reader_data(request):
