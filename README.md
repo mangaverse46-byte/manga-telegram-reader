@@ -21,6 +21,7 @@ A small HTTPS Telegram Mini App reader service intended to run on Railway separa
 | `READER_API_KEY` | A long random secret shared only with the bot |
 | `PUBLIC_BASE_URL` | The public Railway HTTPS domain, e.g. `https://your-service.up.railway.app` |
 | `SESSION_TTL` | Optional; default `7200` seconds |
+| `SESSION_DB_PATH` | Optional; set to `/data/reader_sessions.sqlite3` for a Railway Volume mounted at `/data` |
 
 3. In Railway, generate a public domain for the service. Put that exact HTTPS origin in `PUBLIC_BASE_URL`.
 4. Deploy. Check `https://YOUR-DOMAIN/health`; it should return `{"ok":true,"service":"manga-telegram-reader"}`.
@@ -74,4 +75,4 @@ The bot sends the returned `url` as a Telegram `WebAppInfo` button. The browser 
 - Up to 100 chapters per session.
 - Up to 300 images per chapter and 3,000 images per session.
 - HTTPS image URLs only.
-- Sessions are held in process memory and are lost when Railway restarts or replaces the service. For a single Railway replica this is acceptable for an initial deployment; add Redis or a database before using multiple replicas or requiring session persistence.
+- Sessions are stored in SQLite. Attach a Railway Volume mounted at `/data` and set `SESSION_DB_PATH=/data/reader_sessions.sqlite3` to preserve sessions across deploys and restarts. Without a mounted volume, the SQLite file lives in the container filesystem and may be lost when Railway replaces the container. This configuration is designed for one service replica.
