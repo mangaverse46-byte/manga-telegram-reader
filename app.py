@@ -96,14 +96,25 @@ HTML = r"""<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101114"><title>قارئ المانجا</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101114;color:#f4f4f5;font-family:system-ui,-apple-system,sans-serif}
-header{position:sticky;top:0;z-index:5;background:#17181d;padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #292a30}
-#title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}#counter{font-size:12px;color:#aaa}
-#chapters{display:flex;gap:6px;overflow:auto;padding:8px;background:#17181d}
-button{border:0;border-radius:9px;padding:8px 12px;background:#30323a;color:white;white-space:nowrap}
-button.active{background:#6753d8}main{max-width:900px;margin:auto}
-img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#191a1f}
-.status{text-align:center;color:#aaa;padding:24px;font-size:14px}.error{color:#ff8585}
+:root{color-scheme:dark;--bg:#08090d;--panel:rgba(20,21,28,.94);--line:rgba(214,179,105,.17);--gold:#d6b36b;--gold2:#f0d69b;--muted:#858796}
+*{box-sizing:border-box}
+html{background:var(--bg);scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at 50% -18%,rgba(115,86,43,.18),transparent 52%),var(--bg);color:#f5f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{position:sticky;top:0;z-index:10;min-height:62px;padding:12px 16px;display:flex;align-items:center;gap:12px;background:rgba(12,13,18,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.22)}
+header:before{content:"";width:3px;height:28px;border-radius:8px;background:linear-gradient(180deg,var(--gold2),#8d6830);box-shadow:0 0 14px rgba(214,179,105,.35)}
+#title{font-size:14px;font-weight:750;letter-spacing:.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;color:#fff9ed}
+#counter{font-size:11px;color:var(--gold2);white-space:nowrap;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(214,179,105,.07);font-variant-numeric:tabular-nums}
+#chapters{position:sticky;top:62px;z-index:9;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:11px 14px;background:rgba(13,14,19,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.045);scrollbar-width:none}
+#chapters::-webkit-scrollbar{display:none}
+button{flex:0 0 auto;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:9px 15px;background:linear-gradient(180deg,#22232c,#181920);color:#c5c5cd;font:600 12px system-ui;white-space:nowrap;transition:all .2s ease}
+button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);border-color:#e4c27e;box-shadow:0 4px 18px rgba(190,145,71,.2)}
+main{max-width:860px;margin:18px auto 0;padding:0 10px 36px}
+#pages{overflow:hidden;border-radius:10px}
+img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border-bottom:1px solid rgba(255,255,255,.035)}
+.status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
+.error{color:#ff9292}
+@media(min-width:700px){main{padding:0 18px}#pages{border:1px solid rgba(255,255,255,.06);box-shadow:0 18px 55px rgba(0,0,0,.25)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}}
 </style></head><body>
 <header><div id="title">قارئ المانجا</div><div id="counter"></div></header>
 <nav id="chapters"></nav><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
