@@ -109,7 +109,7 @@ header:before{content:"";width:3px;height:28px;border-radius:8px;background:line
 button{flex:0 0 auto;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:9px 15px;background:linear-gradient(180deg,#22232c,#181920);color:#c5c5cd;font:600 12px system-ui;white-space:nowrap;transition:all .2s ease}
 button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);border-color:#e4c27e;box-shadow:0 4px 18px rgba(190,145,71,.2)}
 #reader-actions{position:sticky;top:110px;z-index:8;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:9px;background:rgba(13,14,19,.92);border-bottom:1px solid var(--line)}#reader-actions button{padding:9px 13px}#downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:18px auto 0;padding:0 10px 36px}
-#pages{overflow:visible;border-radius:0;touch-action:pan-y;}\n#pages img{contain:content;will-change:transform;backface-visibility:hidden;}
+#pages{overflow:visible;border-radius:0;touch-action:pan-y;isolation:auto;}\n#pages img{contain:none;will-change:auto;-webkit-backface-visibility:visible;backface-visibility:visible;-webkit-transform-style:flat;transform-style:flat;}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border-bottom:1px solid rgba(255,255,255,.035)}
 .status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
 .error{color:#ff9292}
@@ -125,7 +125,7 @@ const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.in
 const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');
 let chapters=[],currentChapterIndex=0,zoom=1,panX=0,panY=0;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-function applyZoom(im){im.style.transform='translate3d('+panX+'px,'+panY+'px,0) scale('+zoom+')';im.style.transformOrigin='center center';}
+function applyZoom(im){const value='translate('+panX+'px,'+panY+'px) scale('+zoom+')';im.style.transform=value;im.style.webkitTransform=value;im.style.transformOrigin='center center';im.style.webkitTransformOrigin='center center';}
 function applyAllZoom(){pages.querySelectorAll('img').forEach(applyZoom);}
 function resetZoom(){zoom=1;panX=0;panY=0;applyAllZoom();}
 function setZoom(next,anchorX,anchorY){
