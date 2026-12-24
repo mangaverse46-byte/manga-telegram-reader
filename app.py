@@ -169,6 +169,29 @@ async def security_headers(request, handler):
     response.headers.setdefault("Cache-Control", "no-store")
     return response
 
+async def homepage(_):
+    return web.Response(
+        text="""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101114"><title>Manga Virus | قارئ المانجا</title>
+<style>
+:root{color-scheme:dark;--gold:#d6b36b;--light:#f0d69b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0,rgba(145,105,45,.2),transparent 55%),#08090d;color:#f5f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(100%,520px);padding:38px 26px;text-align:center;border:1px solid rgba(214,179,105,.2);border-radius:22px;background:rgba(20,21,28,.88);box-shadow:0 24px 80px #0008}
+.logo{width:62px;height:62px;margin:0 auto 20px;display:grid;place-items:center;border:1px solid rgba(214,179,105,.45);border-radius:19px;color:var(--light);font-size:27px;background:rgba(214,179,105,.08)}
+h1{font-size:23px;margin:0 0 10px;color:var(--light)}
+p{margin:0;color:#aaaab4;line-height:1.9;font-size:14px}
+.status{display:inline-flex;align-items:center;gap:8px;margin-top:26px;padding:9px 14px;border:1px solid rgba(94,190,133,.22);border-radius:999px;background:rgba(94,190,133,.07);color:#a5e2bc;font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:#66d391;box-shadow:0 0 12px #66d391}
+small{display:block;margin-top:26px;color:#696b77;font-size:11px}
+</style></head><body><main><div class="logo">読</div><h1>قارئ المانجا و المانهوا</h1><p>خدمة القراءة الخاصة ببوت Manga Virus.<br>افتح رابط الفصل من داخل تيليجرام لبدء القراءة.</p><div class="status"><span class="dot"></span> الخدمة متاحة</div><small>Manga Virus Reader Service</small></main></body></html>""",
+        content_type="text/html",
+    )
+
+
 async def health(_):
     try:
         def check(conn):
@@ -322,6 +345,7 @@ async def internal_pdf_chapter(request):
 def create_app():
     init_db()
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
+    app.router.add_get("/", homepage)
     app.router.add_get("/health", health)
     app.router.add_post("/api/internal/sessions", create_session)
     app.router.add_post("/api/internal/pdf-chapter", internal_pdf_chapter)
