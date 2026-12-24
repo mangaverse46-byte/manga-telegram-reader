@@ -215,7 +215,22 @@ async def create_session(request):
                     raise ValueError("only HTTPS image URLs are accepted")
                 safe_images.append(url)
             total_images += len(safe_images)
-            safe_chapters.append({"title": str(chapter.get("title") or "Chapter")[:80], "images": safe_images})
+            source_id = str(chapter.get("source_id") or "").strip()
+            chapter_meta = chapter.get("chapter")
+            if not source_id or len(source_id) > 100 or not isinstance(chapter_meta, dict):
+                raise ValueError("chapter source metadata is required")
+            try:
+                encoded_meta = json.dumps(chapter_meta, ensure_ascii=False)
+            except (TypeError, ValueError):
+                raise ValueError("invalid chapter metadata")
+            if len(encoded_meta) > 12000:
+                raise ValueError("chapter metadata is too large")
+            safe_chapters.append({
+                "title": str(chapter.get("title") or "Chapter")[:80],
+                "images": safe_images,
+                "source_id": source_id,
+                "chapter": chapter_meta,
+            })
         if total_images > 3000:
             raise ValueError("too many images in one reading session")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
@@ -276,11 +291,40 @@ async def reader_data(request):
         return web.json_response({"error": "جلسة القراءة غير صالحة أو انتهت."}, status=403)
     return web.json_response({"title": session["title"], "chapters": [{"title": c["title"], "images": c["images"]} for c in session["chapters"]]})
 
+async def internal_pdf_chapter(request):
+    if not READER_API_KEY or not hmac.compare_digest(request.headers.get("X-Reader-Key", ""), READER_API_KEY):
+        return web.json_response({"error": "unauthorized"}, status=401)
+    try:
+        data = await request.json()
+        token = str(data.get("token") or "")
+        uid = int(data["user_id"])
+        index = int(data["index"])
+        if not token or len(token) > 128 or index < 0:
+            raise ValueError("invalid token or chapter index")
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        return web.json_response({"error": "invalid request"}, status=400)
+    session = get_session(token)
+    if not session or session["user_id"] != uid:
+        return web.json_response({"error": "session unavailable"}, status=404)
+    if index >= len(session["chapters"]):
+        return web.json_response({"error": "chapter index out of range"}, status=404)
+    chapter = session["chapters"][index]
+    if not chapter.get("source_id") or not isinstance(chapter.get("chapter"), dict):
+        return web.json_response({"error": "chapter PDF metadata unavailable"}, status=409)
+    return web.json_response({
+        "source_id": chapter["source_id"],
+        "chapter": chapter["chapter"],
+        "title": chapter["title"],
+        "manga_title": session["title"],
+        "index": index,
+    })
+
 def create_app():
     init_db()
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
     app.router.add_get("/health", health)
     app.router.add_post("/api/internal/sessions", create_session)
+    app.router.add_post("/api/internal/pdf-chapter", internal_pdf_chapter)
     app.router.add_get("/reader/{token}", reader_page)
     app.router.add_get("/api/reader/{token}", reader_data)
     return app
