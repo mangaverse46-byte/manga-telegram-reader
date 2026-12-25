@@ -101,30 +101,44 @@ HTML = r"""<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101114"><title>قارئ المانجا</title>
 <style>
-:root{color-scheme:dark;--bg:#08090d;--panel:rgba(20,21,28,.94);--line:rgba(214,179,105,.17);--gold:#d6b36b;--gold2:#f0d69b;--muted:#858796}
+:root{color-scheme:dark;--bg:#090a0f;--panel:rgba(19,20,27,.92);--line:rgba(224,190,125,.16);--gold:#d8b779;--gold2:#f2dcae;--muted:#9293a0;--text:#f7f3ea}
 *{box-sizing:border-box}
 html{background:var(--bg);scroll-behavior:smooth;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;overflow-anchor:none}
-body{margin:0;touch-action:pan-y;overflow-anchor:none;background:radial-gradient(ellipse at 50% -18%,rgba(115,86,43,.18),transparent 52%),var(--bg);color:#f5f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
-header{position:fixed;top:0;left:0;right:0;z-index:30;min-height:62px;transition:transform .22s ease,opacity .22s ease;padding:12px 16px;display:flex;align-items:center;gap:12px;background:rgba(12,13,18,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.22)}
-header:before{content:"";width:3px;height:28px;border-radius:8px;background:linear-gradient(180deg,var(--gold2),#8d6830);box-shadow:0 0 14px rgba(214,179,105,.35)}
-#title{font-size:14px;font-weight:750;letter-spacing:.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;color:#fff9ed}
-#counter{font-size:11px;color:var(--gold2);white-space:nowrap;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(214,179,105,.07);font-variant-numeric:tabular-nums}
-#chapters{position:fixed;top:62px;left:0;right:0;z-index:29;transition:transform .22s ease,opacity .22s ease;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:11px 14px;background:rgba(13,14,19,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.045);scrollbar-width:none}
+body{margin:0;touch-action:pan-y;overflow-anchor:none;background:radial-gradient(ellipse at 50% -18%,rgba(131,99,51,.19),transparent 54%),linear-gradient(180deg,#0b0c11,#08090d 42%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{position:fixed;top:0;left:0;right:0;z-index:30;min-height:66px;transition:transform .24s ease,opacity .24s ease;padding:11px 16px;display:flex;align-items:center;gap:12px;background:rgba(12,13,18,.86);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.24)}
+header:before{content:"読";width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid rgba(224,190,125,.3);border-radius:13px;background:linear-gradient(145deg,rgba(224,190,125,.16),rgba(224,190,125,.035));color:var(--gold2);font-size:19px;font-weight:800;box-shadow:inset 0 1px rgba(255,255,255,.06),0 5px 18px #0004}
+#title{font-size:14px;font-weight:800;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;color:#fffaf0}
+#counter{font-size:11px;color:var(--gold2);white-space:nowrap;padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,rgba(224,190,125,.11),rgba(224,190,125,.035));font-variant-numeric:tabular-nums;box-shadow:inset 0 1px rgba(255,255,255,.04)}
+#chapters{position:fixed;top:66px;left:0;right:0;z-index:29;transition:transform .24s ease,opacity .24s ease;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:11px 14px;background:rgba(13,14,19,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.045);scrollbar-width:none}
 #chapters::-webkit-scrollbar{display:none}
-button{flex:0 0 auto;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:9px 15px;background:linear-gradient(180deg,#22232c,#181920);color:#c5c5cd;font:600 12px system-ui;white-space:nowrap;transition:all .2s ease}
-button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);border-color:#e4c27e;box-shadow:0 4px 18px rgba(190,145,71,.2)}
-#reader-actions{position:fixed;top:112px;left:0;right:0;z-index:28;transition:transform .22s ease,opacity .22s ease;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:9px;background:rgba(13,14,19,.92);border-bottom:1px solid var(--line)}#reader-actions button{padding:9px 13px}
-body.toolbar-hidden header,body.toolbar-hidden #chapters,body.toolbar-hidden #reader-actions{transform:translateY(-115%);opacity:0;pointer-events:none}
-#downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:0 auto;padding:122px 10px 36px}
-#pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11;}
-.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent;}
-.page-frame img{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none;}
-.page-frame.zoomed{touch-action:none;}
+button{appearance:none;flex:0 0 auto;border:1px solid rgba(255,255,255,.085);border-radius:12px;padding:10px 15px;background:linear-gradient(180deg,rgba(39,40,49,.96),rgba(25,26,33,.96));color:#c9c9d0;font:650 12px system-ui;white-space:nowrap;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+button:active{transform:scale(.97)}
+button.active{color:#211a0e;background:linear-gradient(135deg,#f4dfb0,#c49a5a);border-color:#e8cb91;box-shadow:0 5px 18px rgba(190,145,71,.2),inset 0 1px rgba(255,255,255,.55)}
+#reader-actions{position:fixed;top:119px;left:0;right:0;z-index:28;transition:transform .24s ease,opacity .24s ease;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:rgba(13,14,19,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.045)}
+#reader-actions button{padding:9px 13px;border-radius:11px}
+#reader-actions button:first-child{border-color:rgba(224,190,125,.22);color:var(--gold2)}
+#zoomIn{min-width:40px;font-size:17px;color:var(--gold2)}
+body.toolbar-hidden header,body.toolbar-hidden #chapters,body.toolbar-hidden #reader-actions{transform:translateY(-120%);opacity:0;pointer-events:none}
+main{max-width:900px;margin:0 auto;padding:174px 0 36px}
+#pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11}
+.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent}
+.page-frame img{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none}
+.page-frame.zoomed{touch-action:none}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border:0;margin:0;padding:0}
-.status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
-.error{color:#ff9292}
-@media(min-width:700px){main{padding:0 18px}#pages{border:1px solid rgba(255,255,255,.06);box-shadow:0 18px 55px rgba(0,0,0,.25)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}}
+.status{text-align:center;color:#b5b3bd;padding:42px 22px;font-size:13px;line-height:1.9;background:linear-gradient(145deg,rgba(27,28,36,.92),rgba(16,17,23,.92));border:1px solid rgba(224,190,125,.12);border-radius:18px;margin:24px 14px;box-shadow:0 16px 42px #0003}
+.error{color:#ffaaaa}
+#chapterPicker{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(0,0,0,.62);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#chapterPicker.open{opacity:1;visibility:visible}
+#chapterPanel{width:min(100%,560px);max-height:min(76vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(224,190,125,.2);border-radius:24px 24px 18px 18px;background:linear-gradient(160deg,#202129,#111218);box-shadow:0 24px 80px #000a;transform:translateY(18px);transition:transform .22s}
+#chapterPicker.open #chapterPanel{transform:translateY(0)}
+#chapterPanelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;border-bottom:1px solid rgba(255,255,255,.07);color:#f5e6c6;font-size:15px;font-weight:800}
+#chapterPanelHead:before{content:"";width:28px;height:3px;position:absolute;top:9px;left:calc(50% - 14px);border-radius:9px;background:rgba(255,255,255,.22)}
+#chapterPanelHead button{padding:7px 12px;color:#d6c29d}
+#chapterList{overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:14px}
+#chapterList button{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:12px 9px}
+@media(min-width:700px){main{padding:0 18px 36px}#pages{border:1px solid rgba(255,255,255,.055);box-shadow:0 18px 55px rgba(0,0,0,.25)}#chapterPicker{align-items:center}#chapterPanel{border-radius:24px}}
+@media(max-width:420px){header{padding-inline:12px}#title{font-size:13px}#counter{font-size:10px;padding:7px 8px}#reader-actions{gap:6px}#reader-actions button{font-size:11px;padding:9px 10px}main{padding-top:174px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,#chapterPanel,#chapterPicker{transition:none}}
 </style></head><body>
 <header><div id="title">قارئ المانجا</div><div id="counter"></div></header>
 <nav id="chapters"></nav><div id="reader-actions"><button id="chapterPickerOpen" type="button">📚 الفصول</button><button id="zoomReset" type="button">إعادة ضبط الصورة</button><button id="zoomIn" type="button">＋</button></div><div id="chapterPicker" aria-hidden="true"><section id="chapterPanel"><div id="chapterPanelHead"><span>قائمة الفصول</span><button id="chapterClose" type="button">إغلاق</button></div><div id="chapterList"></div></section></div><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
