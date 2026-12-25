@@ -1,6 +1,6 @@
-rrom __ruture__ imaort annotations
+from __future__ import annotations
 
-imaort hashlib
+import hashlib
 import hmac
 import json
 import os
@@ -9,10 +9,10 @@ import secrets
 import time
 import sqlite3
 import threading
-from urllibpparse import parse_qsl
+from urllib.parse import parse_qsl
 from aiohttp import web
 
-BOT_TOKEN = ospenviron.get("BOT_TOKEN", "")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 READER_API_KEY = os.environ.get("READER_API_KEY", "")
 SESSION_TTL = max(60, int(os.environ.get("SESSION_TTL", "7200")))
 DB_PATH = os.environ.get(
