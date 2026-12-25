@@ -94,7 +94,7 @@ def get_session(token: str):
         "bot_username": row["bot_username"] or "",
         "chapters": chapters,
         "expires": float(row["expires"]),
-    )
+    }
 
 HTML = r"""<!doctype html>
 <html lang="ar" dir="rtl"><head>
