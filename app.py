@@ -106,7 +106,7 @@ HTML = r"""<!doctype html>
 html{background:var(--bg);scroll-behavior:smooth;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;overflow-anchor:none}
 body{margin:0;touch-action:pan-y;overflow-anchor:none;background:radial-gradient(ellipse at 50% -18%,rgba(131,99,51,.19),transparent 54%),linear-gradient(180deg,#0b0c11,#08090d 42%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 header{position:fixed;top:0;left:0;right:0;z-index:30;min-height:66px;transition:transform .24s ease,opacity .24s ease;padding:11px 16px;display:flex;align-items:center;gap:12px;background:rgba(12,13,18,.86);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.24)}
-header:before{content:"読";width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid rgba(224,190,125,.3);border-radius:13px;background:linear-gradient(145deg,rgba(224,190,125,.16),rgba(224,190,125,.035));color:var(--gold2);font-size:19px;font-weight:800;box-shadow:inset 0 1px rgba(255,255,255,.06),0 5px 18px #0004}
+#brand-logo{display:block;width:auto;height:42px;max-width:min(38vw,148px);flex:0 0 auto;object-fit:contain;object-position:center;filter:drop-shadow(0 2px 10px rgba(216,183,121,.18))}
 #title{font-size:14px;font-weight:800;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;color:#fffaf0}
 #counter{font-size:11px;color:var(--gold2);white-space:nowrap;padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,rgba(224,190,125,.11),rgba(224,190,125,.035));font-variant-numeric:tabular-nums;box-shadow:inset 0 1px rgba(255,255,255,.04)}
 #chapters{position:fixed;top:66px;left:0;right:0;z-index:29;transition:transform .24s ease,opacity .24s ease;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:11px 14px;background:rgba(13,14,19,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.045);scrollbar-width:none}
@@ -118,7 +118,7 @@ button.active{color:#211a0e;background:linear-gradient(135deg,#f4dfb0,#c49a5a);b
 @media(max-width:420px){header{padding-inline:12px}#title{font-size:13px}#counter{font-size:10px;padding:7px 8px}#reader-actions{gap:6px}#reader-actions button{font-size:11px;padding:9px 10px}main{padding-top:122px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,#chapterPanel,#chapterPicker{transition:none}}
 </style></head><body>
-<header><div id="title">قارئ المانجا</div><div id="counter"></div></header>
+<header><img id="brand-logo" src="/assets/manga-virus-logo.png" alt="Manga Virus"><div id="title">قارئ المانجا</div><div id="counter"></div></header>
 <nav id="chapters"></nav><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
@@ -259,6 +259,13 @@ async def security_headers(request, handler):
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+async def manga_virus_logo(_):
+    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "manga-virus-logo.png")
+    if not os.path.isfile(logo_path):
+        raise web.HTTPNotFound()
+    return web.FileResponse(logo_path, headers={"Cache-Control": "public, max-age=86400"})
+
 
 async def homepage(_):
     return web.Response(
@@ -497,6 +504,7 @@ def create_app():
     app = web.Application(client_max_size=8 * 1024 * 1024, middlewares=[security_headers])
     app.router.add_get("/", homepage)
     app.router.add_get("/health", health)
+    app.router.add_get("/assets/manga-virus-logo.png", manga_virus_logo)
     app.router.add_post("/api/internal/sessions", create_session)
     app.router.add_post("/api/internal/pdf-chapter", internal_pdf_chapter)
     app.router.add_get("/reader/{token}", reader_page)
