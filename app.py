@@ -229,7 +229,7 @@ function bindGestures(frame){
    startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);
   }
  },{passive:true});
- frame.addEventListener('dblclick',e=>{e.preventDefault();setZoom(frame,zoomOf(frame)>1?1:2);});
+ frame.addEventListener('dblclick',e=>{e.preventDefault();if(zoomOf(frame)>1){resetFrame(frame);lastZoomFrame=null;return;}lastZoomFrame=frame;paintZoom(frame,e.clientX,e.clientY,2);});
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
