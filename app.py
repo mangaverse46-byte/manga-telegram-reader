@@ -117,7 +117,9 @@ button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);b
 body.toolbar-hidden header,body.toolbar-hidden #chapters,body.toolbar-hidden #reader-actions{transform:translateY(-115%);opacity:0;pointer-events:none}
 #downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:0 auto;padding:122px 10px 36px}
 #pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11;}
-.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent;}\n.page-frame canvas{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none;}\n.page-frame.zoomed{touch-action:none;}
+.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent;}
+.page-frame img{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none;}
+.page-frame.zoomed{touch-action:none;}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border:0;margin:0;padding:0}
 .status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
 .error{color:#ff9292}
@@ -174,7 +176,7 @@ function paintZoom(frame,anchorX=null,anchorY=null,nextZoom=null){
 function resetFrame(frame){
  if(!frame)return;frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';
  frame.classList.remove('zoomed');frame.style.height='auto';
- const img=frame.querySelector('canvas');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}
+ const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}
 }
 function resetZoom(){pages.querySelectorAll('.page-frame').forEach(resetFrame);lastZoomFrame=null;}
 function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;paintZoom(frame,null,null,next);}
@@ -233,7 +235,9 @@ function bindGestures(frame){
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));chapterList.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
-pages.innerHTML='';\nch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});\ncounter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
+pages.innerHTML='';
+ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
+counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
 document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
