@@ -404,15 +404,72 @@ def authorized(request, token):
         return None
     return session
 
+SESSION_EXPIRED_HTML = r"""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0e">
+<title>انتهت جلسة القراءة | Manga Virus</title>
+<style>
+:root{color-scheme:dark;--gold:#d8b779;--gold2:#f4dfb0;--muted:#a4a5af}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 18px;background:radial-gradient(ellipse at 50% 10%,rgba(176,135,67,.17),transparent 48%),radial-gradient(ellipse at 50% 100%,rgba(88,64,35,.12),transparent 42%),#090a0e;color:#f5f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(100%,470px);text-align:center;position:relative;padding:34px 25px 28px;border:1px solid rgba(216,183,121,.2);border-radius:26px;background:linear-gradient(155deg,rgba(29,29,35,.96),rgba(15,16,21,.97));box-shadow:0 28px 90px #0009, inset 0 1px rgba(255,255,255,.045);overflow:hidden}
+main:before{content:"";position:absolute;inset:0 18% auto;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.7}
+.art{width:174px;height:150px;margin:0 auto 18px;position:relative;display:grid;place-items:center}
+.orbit{position:absolute;width:136px;height:136px;border:1px solid rgba(216,183,121,.22);border-radius:50%;box-shadow:0 0 42px rgba(216,183,121,.08),inset 0 0 32px rgba(216,183,121,.05)}
+.hourglass{width:82px;height:106px;filter:drop-shadow(0 0 18px rgba(216,183,121,.25))}
+.spark{position:absolute;color:var(--gold2);font-size:18px;opacity:.8}
+.s1{top:12px;right:27px}.s2{bottom:13px;left:22px;font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid rgba(216,183,121,.2);border-radius:999px;background:rgba(216,183,121,.07);color:var(--gold2);font-size:11px;font-weight:700;letter-spacing:.2px}
+.tag i{width:6px;height:6px;border-radius:50%;background:#d8b779;box-shadow:0 0 10px #d8b779}
+h1{font-size:23px;line-height:1.55;margin:17px 0 9px;font-weight:800;color:#fffaf0}
+h1 span{color:var(--gold2)}
+p{margin:0 auto;color:var(--muted);font-size:14px;line-height:2;max-width:330px}
+.action{display:flex;align-items:center;justify-content:center;gap:10px;margin:25px auto 0;min-height:49px;padding:0 20px;border:1px solid rgba(244,223,176,.55);border-radius:14px;background:linear-gradient(135deg,#ead5a6,#bd9659);color:#211b10;text-decoration:none;font-size:14px;font-weight:800;box-shadow:0 9px 28px rgba(189,150,89,.16);transition:transform .2s,filter .2s}
+.action:active{transform:scale(.98);filter:brightness(.95)}
+.action svg{width:18px;height:18px}
+.hint{margin-top:17px!important;font-size:11px!important;color:#777985!important}
+.brand{margin-top:27px;padding-top:17px;border-top:1px solid rgba(255,255,255,.055);color:#777985;font-size:10px;letter-spacing:2px}
+@media(max-width:380px){main{padding:27px 18px 23px}h1{font-size:21px}.art{height:135px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="art" aria-hidden="true">
+  <div class="orbit"></div><span class="spark s1">✦</span><span class="spark s2">✧</span>
+  <svg class="hourglass" viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+   <path d="M25 8H75M25 122H75M29 10C29 35 39 43 50 57C61 43 71 35 71 10M29 120C29 95 39 87 50 73C61 87 71 95 71 120" stroke="#E8D2A2" stroke-width="5" stroke-linecap="round"/>
+   <path d="M34 18C35 37 43 43 50 52C57 43 65 37 66 18H34Z" fill="#D8B779" fill-opacity=".18"/>
+   <path d="M34 112C35 93 43 87 50 78C57 87 65 93 66 112H34Z" fill="#D8B779" fill-opacity=".22"/>
+   <path d="M43 103L50 91L57 103H43Z" fill="#E8D2A2"/>
+   <path d="M50 58V76" stroke="#E8D2A2" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 5"/>
+   <path d="M25 8H75M25 122H75" stroke="#F4DFB0" stroke-width="7" stroke-linecap="round"/>
+  </svg>
+ </div>
+ <div class="tag"><i></i> انتهت صلاحية الجلسة</div>
+ <h1>جلسة القراءة <span>غير متاحة</span></h1>
+ <p>انتهت صلاحية رابط القراءة أو لم تعد الجلسة موجودة. ارجع إلى البوت وافتح القارئ من جديد لمتابعة فصولك.</p>
+ <a class="action" href="https://t.me/" rel="noopener">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 4L3.8 10.7c-1.2.5-1.2 1.2-.2 1.5l4.4 1.4 1.7 5.2c.2.6.1.8.7.8.5 0 .8-.2 1.1-.5l2.5-2.4 5.2 3.8c1 .5 1.7.2 1.9-.9L24 5.5C24.3 4.1 23.5 3.5 21 4Z" fill="currentColor"/><path d="M8 13.4L19.2 6.3" stroke="#fff4d8" stroke-width="1.2" stroke-linecap="round"/></svg>
+  العودة إلى تيليجرام
+ </a>
+ <p class="hint">افتح محادثة البوت ثم اضغط على زر القراءة مجدداً.</p>
+ <div class="brand">MANGA VIRUS · READER</div>
+</main>
+</body>
+</html>"""
+
 async def reader_page(request):
     token = request.match_info["token"]
     session = get_session(token)
     if session is None:
         print(f"[reader] session_not_found route=reader db={os.path.basename(DB_PATH)}", flush=True)
         return web.Response(
-            text="جلسة القراءة غير موجودة أو انتهت صلاحيتها. ارجع إلى البوت وافتح القارئ من جديد.",
+            text=SESSION_EXPIRED_HTML,
             status=404,
-            content_type="text/plain",
+            content_type="text/html",
         )
     return web.Response(text=HTML, content_type="text/html")
 
