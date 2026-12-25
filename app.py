@@ -60,7 +60,7 @@ def init_db():
                 created REAL NOT NULL
             )
         """)
-        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_sessions)").fetchall())
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_sessions)").fetchall()}
         if "bot_username" not in columns:
             conn.execute("ALTER TABLE reader_sessions ADD COLUMN bot_username TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_reader_sessions_expires ON reader_sessions(expires)")
