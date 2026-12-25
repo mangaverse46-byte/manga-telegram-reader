@@ -114,45 +114,17 @@ header:before{content:"読";width:38px;height:38px;flex:0 0 38px;display:grid;pl
 button{appearance:none;flex:0 0 auto;border:1px solid rgba(255,255,255,.085);border-radius:12px;padding:10px 15px;background:linear-gradient(180deg,rgba(39,40,49,.96),rgba(25,26,33,.96));color:#c9c9d0;font:650 12px system-ui;white-space:nowrap;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
 button:active{transform:scale(.97)}
 button.active{color:#211a0e;background:linear-gradient(135deg,#f4dfb0,#c49a5a);border-color:#e8cb91;box-shadow:0 5px 18px rgba(190,145,71,.2),inset 0 1px rgba(255,255,255,.55)}
-#reader-actions{position:fixed;top:119px;left:0;right:0;z-index:28;transition:transform .24s ease,opacity .24s ease;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:rgba(13,14,19,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.045)}
-#reader-actions button{padding:9px 13px;border-radius:11px}
-#reader-actions button:first-child{border-color:rgba(224,190,125,.22);color:var(--gold2)}
-#zoomIn{min-width:40px;font-size:17px;color:var(--gold2)}
-body.toolbar-hidden header,body.toolbar-hidden #chapters,body.toolbar-hidden #reader-actions{transform:translateY(-120%);opacity:0;pointer-events:none}
-main{max-width:900px;margin:0 auto;padding:174px 0 36px}
-#pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11}
-.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent}
-.page-frame img{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none}
-.page-frame.zoomed{touch-action:none}
-img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border:0;margin:0;padding:0}
-.status{text-align:center;color:#b5b3bd;padding:42px 22px;font-size:13px;line-height:1.9;background:linear-gradient(145deg,rgba(27,28,36,.92),rgba(16,17,23,.92));border:1px solid rgba(224,190,125,.12);border-radius:18px;margin:24px 14px;box-shadow:0 16px 42px #0003}
-.error{color:#ffaaaa}
-#chapterPicker{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(0,0,0,.62);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-#chapterPicker.open{opacity:1;visibility:visible}
-#chapterPanel{width:min(100%,560px);max-height:min(76vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(224,190,125,.2);border-radius:24px 24px 18px 18px;background:linear-gradient(160deg,#202129,#111218);box-shadow:0 24px 80px #000a;transform:translateY(18px);transition:transform .22s}
-#chapterPicker.open #chapterPanel{transform:translateY(0)}
-#chapterPanelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;border-bottom:1px solid rgba(255,255,255,.07);color:#f5e6c6;font-size:15px;font-weight:800}
-#chapterPanelHead:before{content:"";width:28px;height:3px;position:absolute;top:9px;left:calc(50% - 14px);border-radius:9px;background:rgba(255,255,255,.22)}
-#chapterPanelHead button{padding:7px 12px;color:#d6c29d}
-#chapterList{overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:14px}
-#chapterList button{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:12px 9px}
 @media(min-width:700px){main{padding:0 18px 36px}#pages{border:1px solid rgba(255,255,255,.055);box-shadow:0 18px 55px rgba(0,0,0,.25)}#chapterPicker{align-items:center}#chapterPanel{border-radius:24px}}
-@media(max-width:420px){header{padding-inline:12px}#title{font-size:13px}#counter{font-size:10px;padding:7px 8px}#reader-actions{gap:6px}#reader-actions button{font-size:11px;padding:9px 10px}main{padding-top:174px}}
+@media(max-width:420px){header{padding-inline:12px}#title{font-size:13px}#counter{font-size:10px;padding:7px 8px}#reader-actions{gap:6px}#reader-actions button{font-size:11px;padding:9px 10px}main{padding-top:122px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,#chapterPanel,#chapterPicker{transition:none}}
 </style></head><body>
 <header><div id="title">قارئ المانجا</div><div id="counter"></div></header>
-<nav id="chapters"></nav><div id="reader-actions"><button id="chapterPickerOpen" type="button">📚 الفصول</button><button id="zoomReset" type="button">إعادة ضبط الصورة</button><button id="zoomIn" type="button">＋</button></div><div id="chapterPicker" aria-hidden="true"><section id="chapterPanel"><div id="chapterPanelHead"><span>قائمة الفصول</span><button id="chapterClose" type="button">إغلاق</button></div><div id="chapterList"></div></section></div><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
+<nav id="chapters"></nav><main id="pages"><div class="status">جارٍ تجهيز الفصل...</div></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 (()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor('#17181d');}
 const token=location.pathname.split('/').filter(Boolean).pop(),initData=tg?tg.initData:'';
 const headers={'X-Telegram-Init-Data':initData},title=document.getElementById('title'),nav=document.getElementById('chapters'),pages=document.getElementById('pages'),counter=document.getElementById('counter');let botUsername='';
-const chapterPicker=document.getElementById('chapterPicker'),chapterList=document.getElementById('chapterList');
-function closeChapterPicker(){chapterPicker.classList.remove('open');chapterPicker.setAttribute('aria-hidden','true');}
-document.getElementById('chapterPickerOpen').onclick=()=>{chapterPicker.classList.add('open');chapterPicker.setAttribute('aria-hidden','false');};
-document.getElementById('chapterClose').onclick=closeChapterPicker;
-chapterPicker.addEventListener('click',e=>{if(e.target===chapterPicker)closeChapterPicker();});
-
 let chapters=[],currentChapterIndex=0,lastZoomFrame=null;
 let scrollTick=false;
 window.addEventListener('scroll',()=>{
@@ -247,16 +219,14 @@ function bindGestures(frame){
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
-async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));chapterList.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
+async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
 pages.innerHTML='';
 ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.touchAction='pan-y';im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.appendChild(im);bindGestures(frame);pages.appendChild(frame);});
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
-document.getElementById('zoomIn').onclick=()=>{const frame=lastZoomFrame||document.querySelector('#pages .page-frame');if(frame)setZoom(frame,zoomOf(frame)+.25);};document.getElementById('zoomReset').onclick=resetZoom;
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
 title.textContent=d.title||'قارئ المانجا';botUsername=String(d.bot_username||'').replace(/^@/,'');chapters=d.chapters||[];nav.innerHTML='';
-chapterList.innerHTML='';chapters.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.textContent=c.title||('فصل '+(i+1));b.onclick=()=>{closeChapterPicker();openChapter(i);};chapterList.appendChild(b);});
 if(chapters.length)openChapter(0);else status('لا توجد فصول');}catch(e){status(e.message||'تعذر فتح القارئ',true);}}
 init();})();
 </script></body></html>"""
