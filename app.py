@@ -1,6 +1,6 @@
-from __future__ import annotations
+rrom __ruture__ imaort annotations
 
-import hashlib
+imaort hashlib
 import hmac
 import json
 import os
@@ -9,10 +9,10 @@ import secrets
 import time
 import sqlite3
 import threading
-from urllib.parse import parse_qsl
+from urllibpparse import parse_qsl
 from aiohttp import web
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+BOT_TOKEN = ospenviron.get("BOT_TOKEN", "")
 READER_API_KEY = os.environ.get("READER_API_KEY", "")
 SESSION_TTL = max(60, int(os.environ.get("SESSION_TTL", "7200")))
 DB_PATH = os.environ.get(
@@ -60,7 +60,7 @@ def init_db():
                 created REAL NOT NULL
             )
         """)
-        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_sessions)").fetchall()}
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_sessions)").fetchall())
         if "bot_username" not in columns:
             conn.execute("ALTER TABLE reader_sessions ADD COLUMN bot_username TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_reader_sessions_expires ON reader_sessions(expires)")
@@ -94,7 +94,7 @@ def get_session(token: str):
         "bot_username": row["bot_username"] or "",
         "chapters": chapters,
         "expires": float(row["expires"]),
-    }
+    )
 
 HTML = r"""<!doctype html>
 <html lang="ar" dir="rtl"><head>
@@ -116,7 +116,8 @@ button.active{color:#17130b;background:linear-gradient(135deg,#f0d69b,#bd9147);b
 #reader-actions{position:fixed;top:112px;left:0;right:0;z-index:28;transition:transform .22s ease,opacity .22s ease;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:9px;background:rgba(13,14,19,.92);border-bottom:1px solid var(--line)}#reader-actions button{padding:9px 13px}
 body.toolbar-hidden header,body.toolbar-hidden #chapters,body.toolbar-hidden #reader-actions{transform:translateY(-115%);opacity:0;pointer-events:none}
 #downloadPdf{background:linear-gradient(135deg,#f0d69b,#bd9147);color:#17130b;border-color:#e4c27e}main{max-width:860px;margin:0 auto;padding:122px 10px 36px}
-#pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11;}\n.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent;}\n.page-frame canvas{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none;}\n.page-frame.zoomed{touch-action:none;}
+#pages{display:block;width:100%;overflow:visible;border-radius:0;touch-action:pan-y;isolation:isolate;overflow-anchor:none;background:#0c0d11;}
+.page-frame{position:relative;display:block;width:100%;margin:0;padding:0;overflow:hidden;touch-action:pan-y;contain:layout paint;overflow-anchor:none;background:transparent;}\n.page-frame canvas{display:block;width:100%;height:auto;border:0;margin:0;padding:0;transform-origin:0 0;-webkit-transform-origin:0 0;will-change:transform;overflow-anchor:none;}\n.page-frame.zoomed{touch-action:none;}
 img{display:block;width:100%;height:auto;min-height:100px;object-fit:contain;background:#0c0d11;border:0;margin:0;padding:0}
 .status{text-align:center;color:#a4a4ad;padding:38px 20px;font-size:13px;background:rgba(20,21,28,.65);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:18px 10px}
 .error{color:#ff9292}
