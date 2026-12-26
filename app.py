@@ -186,7 +186,9 @@ let chapters=[],currentChapterIndex=0,pageStack=null;
     const z=clamp(z0*(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/d0),1,4);
     schedule(z,mx-rect.left-ax*z,my-rect.top-ay*z);
    }else if(e.touches.length===1&&mode==='pan'&&zoomOf()>1){
-    e.preventDefault();schedule(zoomOf(),tx0+e.touches[0].clientX-x0,ty0+e.touches[0].clientY-y0);
+    e.preventDefault();
+    const dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0;
+    schedule(zoomOf(),tx0+dx,ty0+dy);
    }
   },{passive:false});
   pages.addEventListener('touchend',e=>{
@@ -204,7 +206,7 @@ let chapters=[],currentChapterIndex=0,pageStack=null;
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
  pages.innerHTML='';
- pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.style.willChange='transform';pageStack.style.backfaceVisibility='hidden';pageStack.style.webkitBackfaceVisibility='hidden';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
+ pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.style.willChange='transform';pageStack.style.backfaceVisibility='hidden';pageStack.style.webkitBackfaceVisibility='hidden';pageStack.style.contain='layout paint style';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
  ch.images.forEach((url,n)=>{
   const frame=document.createElement('div');frame.className='page-frame';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';
   const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.pointerEvents='none';im.style.userSelect='none';im.style.webkitUserSelect='none';im.style.webkitTouchCallout='none';
