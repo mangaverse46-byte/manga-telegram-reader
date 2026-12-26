@@ -135,52 +135,65 @@ let chapters=[],currentChapterIndex=0,pageStack=null;
   pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';
   pageStack.style.transform='none';pageStack.style.webkitTransform='none';pages.style.height='auto';
  }
- function syncZoom(z,tx,ty){
+ function syncZoom(z,tx,ty,metrics){
   if(!pageStack)return;
   if(z<=1.001){resetZoom();return;}
-  const {w,h}=stackMetrics();
+  const {w,h}=metrics||stackMetrics();
   tx=clamp(tx,w-w*z,0);ty=clamp(ty,h-h*z,0);
   pageStack.dataset.zoom=String(z);pageStack.dataset.tx=String(tx);pageStack.dataset.ty=String(ty);
-  pageStack.style.transformOrigin='0 0';pageStack.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';pageStack.style.webkitTransform=pageStack.style.transform;
+  pageStack.style.transformOrigin='0 0';
+  pageStack.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+z+')';
+  pageStack.style.webkitTransform=pageStack.style.transform;
   pages.style.height=(h*z)+'px';
  }
  function bindGestures(){
-  let d0=0,z0=1,x0=0,y0=0,tx0=0,ty0=0,ax=0,ay=0,mode='';
+  let d0=0,z0=1,x0=0,y0=0,tx0=0,ty0=0,ax=0,ay=0,mode='',rect=null,metrics=null;
+  let pending=null,raf=0;
+  const schedule=(z,tx,ty)=>{
+   pending=[z,tx,ty];
+   if(raf)return;
+   raf=requestAnimationFrame(()=>{
+    raf=0;
+    if(pending){const v=pending;pending=null;syncZoom(v[0],v[1],v[2],metrics);}
+   });
+  };
   pages.style.touchAction='pan-y';
   pages.addEventListener('touchstart',e=>{
    if(e.touches.length===2){
-    e.preventDefault();const a=e.touches[0],b=e.touches[1],r=pages.getBoundingClientRect();
+    e.preventDefault();const a=e.touches[0],b=e.touches[1];
+    rect=pages.getBoundingClientRect();metrics=stackMetrics();
     d0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);z0=zoomOf();x0=(a.clientX+b.clientX)/2;y0=(a.clientY+b.clientY)/2;
-    tx0=Number(pageStack.dataset.tx||0);ty0=Number(pageStack.dataset.ty||0);ax=(x0-r.left-tx0)/z0;ay=(y0-r.top-ty0)/z0;mode='pinch';
+    tx0=Number(pageStack.dataset.tx||0);ty0=Number(pageStack.dataset.ty||0);ax=(x0-rect.left-tx0)/z0;ay=(y0-rect.top-ty0)/z0;mode='pinch';
    }else if(e.touches.length===1&&zoomOf()>1){
+    rect=pages.getBoundingClientRect();metrics=stackMetrics();
     x0=e.touches[0].clientX;y0=e.touches[0].clientY;tx0=Number(pageStack.dataset.tx||0);ty0=Number(pageStack.dataset.ty||0);mode='pan';
    }else mode='';
   },{passive:false});
   pages.addEventListener('touchmove',e=>{
    if(e.touches.length===2&&mode==='pinch'&&d0>0){
-    e.preventDefault();const a=e.touches[0],b=e.touches[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2,r=pages.getBoundingClientRect();
+    e.preventDefault();const a=e.touches[0],b=e.touches[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2;
     const z=clamp(z0*(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/d0),1,4);
-    syncZoom(z,mx-r.left-ax*z,my-r.top-ay*z);
+    schedule(z,mx-rect.left-ax*z,my-rect.top-ay*z);
    }else if(e.touches.length===1&&mode==='pan'&&zoomOf()>1){
-    e.preventDefault();syncZoom(zoomOf(),tx0+e.touches[0].clientX-x0,ty0+e.touches[0].clientY-y0);
+    e.preventDefault();schedule(zoomOf(),tx0+e.touches[0].clientX-x0,ty0+e.touches[0].clientY-y0);
    }
   },{passive:false});
   pages.addEventListener('touchend',e=>{
-   if(!e.touches.length){mode='';d0=0;}
-   else if(e.touches.length===1&&zoomOf()>1){x0=e.touches[0].clientX;y0=e.touches[0].clientY;tx0=Number(pageStack.dataset.tx||0);ty0=Number(pageStack.dataset.ty||0);mode='pan';}
+   if(!e.touches.length){mode='';d0=0;pending=null;}
+   else if(e.touches.length===1&&zoomOf()>1){x0=e.touches[0].clientX;y0=e.touches[0].clientY;tx0=Number(pageStack.dataset.tx||0);ty0=Number(pageStack.dataset.ty||0);rect=pages.getBoundingClientRect();metrics=stackMetrics();mode='pan';}
   },{passive:false});
-  pages.addEventListener('touchcancel',()=>{mode='';d0=0;},{passive:true});
+  pages.addEventListener('touchcancel',()=>{mode='';d0=0;pending=null;},{passive:true});
   pages.addEventListener('dblclick',e=>{
    if(!pageStack)return;e.preventDefault();
    if(zoomOf()>1)resetZoom();
-   else{const r=pages.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;syncZoom(2,-x,-y);}
+   else{const r=pages.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;metrics=stackMetrics();syncZoom(2,-x,-y,metrics);}
   });
  }
  function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
  pages.innerHTML='';
- pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
+ pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.style.willChange='transform';pageStack.style.backfaceVisibility='hidden';pageStack.style.webkitBackfaceVisibility='hidden';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
  ch.images.forEach((url,n)=>{
   const frame=document.createElement('div');frame.className='page-frame';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';
   const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.pointerEvents='none';im.style.userSelect='none';im.style.webkitUserSelect='none';im.style.webkitTouchCallout='none';
