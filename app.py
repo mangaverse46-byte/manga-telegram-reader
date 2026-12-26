@@ -133,7 +133,6 @@ let chapters=[],currentChapterIndex=0,pageStack=null;
   const y=Math.max(0,window.scrollY),delta=y-lastScrollY;
   if(y<70){document.body.classList.remove('toolbar-hidden');}
   else if(delta>3){document.body.classList.add('toolbar-hidden');}
-  else if(delta<-3){document.body.classList.remove('toolbar-hidden');}
   lastScrollY=y;toolbarTick=false;
  }
  window.addEventListener('scroll',()=>{
