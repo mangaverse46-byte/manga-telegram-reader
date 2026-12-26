@@ -165,12 +165,14 @@ function resetFrame(frame){
  const img=frame.querySelector('img');if(img){img.style.position='relative';img.style.top='';img.style.left='';img.style.width='100%';img.style.transform='none';img.style.webkitTransform='none';}
 }
 function resetZoom(){pages.querySelectorAll('.page-frame').forEach(resetFrame);lastZoomFrame=null;}
-function setZoom(frame,next){if(!frame)return;lastZoomFrame=frame;paintZoom(frame,null,null,next);}
+function resetOtherFrames(activeFrame){pages.querySelectorAll('.page-frame').forEach(other=>{if(other!==activeFrame)resetFrame(other);});lastZoomFrame=activeFrame;}
+function setZoom(frame,next){if(!frame)return;if(next>1)resetOtherFrames(frame);lastZoomFrame=frame;paintZoom(frame,null,null,next);}
 function bindGestures(frame){
  let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='';
  let anchorImageX=0,anchorImageY=0,startRectLeft=0,startRectTop=0,baseHeight=0;
  frame.addEventListener('touchstart',e=>{
-  lastZoomFrame=frame;
+  if(lastZoomFrame!==frame)resetOtherFrames(frame);
+  else lastZoomFrame=frame;
   if(e.touches.length===2){
    const a=e.touches[0],b=e.touches[1],rect=frame.getBoundingClientRect();
    startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
@@ -215,7 +217,7 @@ function bindGestures(frame){
    startTx=Number(frame.dataset.tx||0);startTy=Number(frame.dataset.ty||0);
   }
  },{passive:true});
- frame.addEventListener('dblclick',e=>{e.preventDefault();if(zoomOf(frame)>1){resetFrame(frame);lastZoomFrame=null;return;}lastZoomFrame=frame;paintZoom(frame,e.clientX,e.clientY,2);});
+ frame.addEventListener('dblclick',e=>{e.preventDefault();if(zoomOf(frame)>1){resetFrame(frame);lastZoomFrame=null;return;}resetOtherFrames(frame);paintZoom(frame,e.clientX,e.clientY,2);});
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
