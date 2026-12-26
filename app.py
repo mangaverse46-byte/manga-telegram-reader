@@ -169,11 +169,13 @@ function resetZoom(){
 }
 function setZoom(frame,next){if(!frame)return;paintZoom(frame,null,null,next);}
 function bindGestures(frame){
- let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,mode='';
+ let startDistance=0,startZoom=1,startX=0,startY=0,startTx=0,startTy=0,startScrollY=0,mode='';
  let anchorX=0,anchorY=0,startRectLeft=0,startRectTop=0;
+ frame.style.touchAction='none';pages.style.touchAction='none';
  frame.addEventListener('touchstart',e=>{
   lastZoomFrame=frame;
   if(e.touches.length===2){
+   e.preventDefault();
    const a=e.touches[0],b=e.touches[1],rect=pages.getBoundingClientRect();
    startDistance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
    startZoom=zoomOf();startX=(a.clientX+b.clientX)/2;startY=(a.clientY+b.clientY)/2;
@@ -181,11 +183,12 @@ function bindGestures(frame){
    startRectLeft=rect.left;startRectTop=rect.top;
    anchorX=(startX-startRectLeft-startTx)/startZoom;
    anchorY=(startY-startRectTop-startTy)/startZoom;mode='pinch';
-  }else if(e.touches.length===1&&zoomOf()>1){
-   startX=e.touches[0].clientX;startY=e.touches[0].clientY;
-   startTx=Number(pageStack.dataset.tx||0);startTy=Number(pageStack.dataset.ty||0);mode='pan';
+  }else if(e.touches.length===1){
+   startX=e.touches[0].clientX;startY=e.touches[0].clientY;startScrollY=window.scrollY;
+   startTx=Number(pageStack.dataset.tx||0);startTy=Number(pageStack.dataset.ty||0);
+   mode=zoomOf()>1?'pan':'scroll';
   }
- },{passive:true});
+ },{passive:false,capture:true});
  frame.addEventListener('touchmove',e=>{
   if(e.touches.length===2&&mode==='pinch'&&startDistance>0){
    e.preventDefault();
@@ -196,23 +199,27 @@ function bindGestures(frame){
   }else if(e.touches.length===1&&mode==='pan'&&zoomOf()>1){
    e.preventDefault();const t=e.touches[0],z=zoomOf();
    syncZoom(z,startTx+t.clientX-startX,startTy+t.clientY-startY);lastZoomFrame=frame;
+  }else if(e.touches.length===1&&mode==='scroll'&&zoomOf()<=1){
+   e.preventDefault();window.scrollTo(0,Math.max(0,startScrollY+startY-e.touches[0].clientY));
   }
- },{passive:false});
+ },{passive:false,capture:true});
  frame.addEventListener('touchend',e=>{
   if(e.touches.length===0){mode='';startDistance=0;}
-  else if(e.touches.length===1&&zoomOf()>1){
-   mode='pan';startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+  else if(e.touches.length===1){
+   startX=e.touches[0].clientX;startY=e.touches[0].clientY;startScrollY=window.scrollY;
    startTx=Number(pageStack.dataset.tx||0);startTy=Number(pageStack.dataset.ty||0);
+   mode=zoomOf()>1?'pan':'scroll';
   }
- },{passive:true});
+ },{passive:false,capture:true});
+ frame.addEventListener('touchcancel',()=>{mode='';startDistance=0;},{passive:true});
  frame.addEventListener('dblclick',e=>{e.preventDefault();if(zoomOf()>1)resetZoom();else paintZoom(frame,e.clientX,e.clientY,2);});
  frame.addEventListener('click',()=>{lastZoomFrame=frame;});
 }
 function status(t,e=false){pages.innerHTML='';const d=document.createElement('div');d.className='status'+(e?' error':'');d.textContent=t;pages.appendChild(d);}
 async function openChapter(i){currentChapterIndex=i;resetZoom();nav.querySelectorAll('button').forEach((b,n)=>b.classList.toggle('active',n===i));pages.innerHTML='';counter.textContent='الفصل '+(i+1)+' / '+chapters.length;
 const ch=chapters[i];if(!ch||!ch.images?.length){status('لا توجد صور لهذا الفصل',true);return;}
-pages.innerHTML='';pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
-ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';frame.style.touchAction='pan-y';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.touchAction='pan-y';im.style.pointerEvents='none';im.style.userSelect='none';im.style.webkitUserSelect='none';im.style.webkitTouchCallout='none';im.addEventListener('contextmenu',e=>e.preventDefault());im.addEventListener('dragstart',e=>e.preventDefault());im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.addEventListener('contextmenu',e=>e.preventDefault());frame.appendChild(im);pageStack.appendChild(frame);});bindGestures(pageStack);
+pages.innerHTML='';pageStack=document.createElement('div');pageStack.id='page-stack';pageStack.style.position='relative';pageStack.style.width='100%';pageStack.style.touchAction='none';pageStack.dataset.zoom='1';pageStack.dataset.tx='0';pageStack.dataset.ty='0';pages.appendChild(pageStack);
+ch.images.forEach((url,n)=>{const frame=document.createElement('div');frame.className='page-frame';frame.dataset.zoom='1';frame.dataset.tx='0';frame.dataset.ty='0';frame.style.width='100%';frame.style.position='relative';frame.style.overflow='hidden';frame.style.margin='0';frame.style.padding='0';frame.style.touchAction='none';const im=document.createElement('img');im.loading=n<2?'eager':'lazy';im.decoding='async';im.alt='صفحة '+(n+1);im.src=url;im.draggable=false;im.style.display='block';im.style.width='100%';im.style.maxWidth='100%';im.style.height='auto';im.style.margin='0';im.style.padding='0';im.style.border='0';im.style.touchAction='none';im.style.pointerEvents='none';im.style.userSelect='none';im.style.webkitUserSelect='none';im.style.webkitTouchCallout='none';im.addEventListener('contextmenu',e=>e.preventDefault());im.addEventListener('dragstart',e=>e.preventDefault());im.onerror=()=>{im.alt='تعذر تحميل الصفحة '+(n+1);};frame.addEventListener('contextmenu',e=>e.preventDefault());frame.appendChild(im);pageStack.appendChild(frame);});bindGestures(pageStack);
 counter.textContent='الفصل '+(i+1)+' / '+chapters.length+' · '+ch.images.length+' صفحة';window.scrollTo(0,0);}
 async function init(){try{if(!initData)throw Error('افتح القارئ من داخل تيليجرام');
 const r=await fetch('/api/reader/'+encodeURIComponent(token),{headers});const d=await r.json();if(!r.ok)throw Error(d.error||'جلسة القراءة غير صالحة');
